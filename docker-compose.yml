@@ -36,22 +36,31 @@ services:
       timeout: 3s
       retries: 10
 
+
   web:
     build: .
     container_name: askanswer_web
     restart: unless-stopped
+
     command: >
       sh -c "python manage.py migrate &&
-             python manage.py runserver 0.0.0.0:8000"
+             python manage.py collectstatic --noinput &&
+             gunicorn --config gunicorn.conf.py application.wsgi:application"
+
     env_file:
       - .env.docker
+
     environment:
       ENV_FILE: .env.docker
+
     ports:
       - "8000:8000"
+
     volumes:
       - .:/app
       - media_data:/app/media
+      - static_data:/app/staticfiles
+
     depends_on:
       db:
         condition: service_healthy
@@ -59,6 +68,7 @@ services:
         condition: service_healthy
       maildev:
         condition: service_healthy
+
 
   celery_worker:
     build: .
@@ -127,7 +137,36 @@ services:
       - "127.0.0.1:1025:1025"
 
 
+  wsgi_test:
+    build: .
+    container_name: askanswer_wsgi_test
+    restart: unless-stopped
+    command:
+      - gunicorn
+      - --bind
+      - 0.0.0.0:8081
+      - --workers
+      - "2"
+      - simple_wsgi:application
+    ports:
+      - "8081:8081"
+
+  nginx:
+    image: nginx:alpine
+    container_name: askanswer_nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - static_data:/app/staticfiles:ro
+      - media_data:/app/media:ro
+    depends_on:
+      - web
+
+
 volumes:
   postgres_data:
   redis_data:
   media_data:
+  static_data:
