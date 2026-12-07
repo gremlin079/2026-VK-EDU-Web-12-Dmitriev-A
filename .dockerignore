@@ -1,31 +1,42 @@
-.git
+.git/
 .gitignore
 
-.venv
-venv
-env
-
-__pycache__
+__pycache__/
 *.py[cod]
+*.pyo
+*.pyd
+
+.venv/
+venv/
+env/
 
 .env
 .env.*
 !.env.example
 !.env.docker.example
 
-.idea
-.vscode
+.idea/
+.vscode/
 
-.pytest_cache
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 .coverage
-htmlcov
+.coverage.*
+htmlcov/
 
 *.sqlite3
 *.db
 
-media
-staticfiles
+media/
+
+staticfiles/
+
+benchmark-results/
 
 project_tree.txt
+
 .DS_Store
 Thumbs.db
+desktop.ini
+

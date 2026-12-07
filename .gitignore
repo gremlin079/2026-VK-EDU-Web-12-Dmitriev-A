@@ -13,29 +13,31 @@ env/
 !.env.example
 !.env.docker.example
 
-
 *.sqlite3
 *.db
-
 
 media/
 
 staticfiles/
 
-
 .idea/
 .vscode/
 
-
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
 .coverage
+.coverage.*
 htmlcov/
 
-
 *.log
+
 project_tree.txt
+
 .DS_Store
 Thumbs.db
+desktop.ini
+
 
 
 .DS_Store
