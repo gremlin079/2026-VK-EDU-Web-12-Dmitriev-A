@@ -1,7 +1,20 @@
+import re
+
+from django.contrib.postgres.indexes import GinIndex
+
+from django.contrib.postgres.search import (
+    Lexeme,
+    SearchQuery,
+    SearchRank,
+    SearchVector,
+)
+
 from django.db import models
 from django.conf import settings
 from django.urls import reverse
 from django.utils.text import slugify
+from datetime import timedelta
+from django.utils import timezone
 from django.db.models import (
     Count,
     OuterRef,
@@ -14,11 +27,18 @@ from django.db.models.functions import Coalesce
 
 class TagManager(models.Manager):
 
-    def popular(self, limit=5):
+    def popular(self, limit=10, since=None):
+        if since is None:
+            since = timezone.now() - timedelta(days=90)
+
         return (
             self.get_queryset()
+            .filter(questions__created_at__gte=since)
             .annotate(
-                questions_count=Count('questions', distinct=True)
+                questions_count=Count(
+                    'questions',
+                    distinct=True
+                )
             )
             .filter(questions_count__gt=0)
             .order_by('-questions_count', 'name')[:limit]
@@ -110,6 +130,64 @@ class QuestionManager(models.Manager):
             .distinct()
         )
 
+    def search(self, search_text):
+
+        tokens = re.findall(
+            r'[^\W_]+',
+            search_text,
+            flags=re.UNICODE
+        )
+
+        if not tokens:
+            return self.none()
+
+        tokens = tokens[:8]
+
+        lexemes = [
+            Lexeme(token, prefix=True)
+            for token in tokens
+        ]
+
+        combined_lexeme = lexemes[0]
+
+        for lexeme in lexemes[1:]:
+            combined_lexeme &= lexeme
+
+        search_query = SearchQuery(
+            combined_lexeme,
+            config='russian'
+        )
+
+        search_vector = (
+            SearchVector(
+                'title',
+                weight='A',
+                config='russian'
+            )
+            +
+            SearchVector(
+                'text',
+                weight='B',
+                config='russian'
+            )
+        )
+
+        return (
+            self.with_related()
+            .annotate(
+                search_document=search_vector,
+                search_rank=SearchRank(
+                    search_vector,
+                    search_query
+                )
+            )
+            .filter(search_document=search_query)
+            .order_by(
+                '-search_rank',
+                '-created_at'
+            )
+        )
+
 
 class Question(models.Model):
     author = models.ForeignKey(
@@ -148,6 +226,21 @@ class Question(models.Model):
         ordering = ['-created_at']
         indexes = [
             models.Index(fields=['-created_at']),
+
+            GinIndex(
+                SearchVector(
+                    'title',
+                    weight='A',
+                    config='russian'
+                )
+                +
+                SearchVector(
+                    'text',
+                    weight='B',
+                    config='russian'
+                ),
+                name='question_search_gin',
+            ),
         ]
 
     def __str__(self):

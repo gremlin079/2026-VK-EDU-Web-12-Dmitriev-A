@@ -1,17 +1,31 @@
-.venv/
-venv/
-.idea/
-.vscode/
-.git/
+.git
+.gitignore
 
-__pycache__/
+.venv
+venv
+env
+
+__pycache__
 *.py[cod]
 
-*.sqlite3
 .env
 .env.*
+!.env.example
+!.env.docker.example
 
-media/
+.idea
+.vscode
 
+.pytest_cache
+.coverage
+htmlcov
+
+*.sqlite3
+*.db
+
+media
+staticfiles
+
+project_tree.txt
 .DS_Store
 Thumbs.db

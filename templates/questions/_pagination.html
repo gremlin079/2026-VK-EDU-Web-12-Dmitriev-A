@@ -4,7 +4,7 @@
 
     {% if page_obj.has_previous %}
         <a class="pagination-link"
-           href="?page={{ page_obj.previous_page_number }}">
+           href="?{% if request.GET.q %}q={{ request.GET.q|urlencode }}&{% endif %}page={{ page_obj.previous_page_number }}">
             &laquo;
         </a>
     {% endif %}
@@ -26,7 +26,7 @@
         {% else %}
 
             <a class="pagination-link"
-               href="?page={{ page_number }}">
+               href="?{% if request.GET.q %}q={{ request.GET.q|urlencode }}&{% endif %}page={{ page_number }}">
                 {{ page_number }}
             </a>
 
@@ -36,7 +36,7 @@
 
     {% if page_obj.has_next %}
         <a class="pagination-link"
-           href="?page={{ page_obj.next_page_number }}">
+           href="?{% if request.GET.q %}q={{ request.GET.q|urlencode }}&{% endif %}page={{ page_obj.next_page_number }}">
             &raquo;
         </a>
     {% endif %}

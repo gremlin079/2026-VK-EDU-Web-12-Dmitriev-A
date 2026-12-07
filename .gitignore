@@ -1,20 +1,12 @@
 
 __pycache__/
 *.py[cod]
-*$py.class
-
+*.pyo
+*.pyd
 
 .venv/
 venv/
 env/
-ENV/
-
-
-*.log
-db.sqlite3
-media/
-staticfiles/
-
 
 .env
 .env.*
@@ -22,17 +14,28 @@ staticfiles/
 !.env.docker.example
 
 
+*.sqlite3
+*.db
+
+
+media/
+
+staticfiles/
+
+
 .idea/
 .vscode/
-
-
-.DS_Store
-Thumbs.db
 
 
 .pytest_cache/
 .coverage
 htmlcov/
+
+
+*.log
+project_tree.txt
+.DS_Store
+Thumbs.db
 
 
 .DS_Store
