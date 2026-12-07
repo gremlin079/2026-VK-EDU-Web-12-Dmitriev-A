@@ -4,7 +4,21 @@
 
 {% block content %}
     <div class="questions-header">
-        <h1>New Questions</h1>
+        {% if search_query %}
+
+    <h1 class="search-results-heading">
+        Результаты поиска: «{{ search_query }}»
+    </h1>
+
+    <p>
+        Найдено вопросов: {{ page_obj.paginator.count }}
+    </p>
+
+{% else %}
+
+    <h1>New Questions</h1>
+
+{% endif %}
         <a href="{% url 'hot' %}" class="sort-link">Hot Questions</a>
     </div>
     {% include 'questions/_question_list.html' %}

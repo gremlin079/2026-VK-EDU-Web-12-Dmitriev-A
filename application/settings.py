@@ -12,6 +12,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 import os
 from pathlib import Path
 from dotenv import load_dotenv
+from celery.schedules import crontab
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -39,6 +40,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'django.contrib.postgres',
 
     'debug_toolbar',
 
@@ -139,11 +141,46 @@ STATICFILES_DIRS = [
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
+
+SMTP_HOST = os.getenv('SMTP_HOST', 'maildev')
+SMTP_PORT = int(os.getenv('SMTP_PORT', '1025'))
+
+SMTP_USE_TLS = (
+    os.getenv('SMTP_USE_TLS', 'False').lower()
+    in ('true', '1', 'yes')
+)
+
+SMTP_USER = os.getenv('SMTP_USER', '')
+SMTP_PASSWORD = os.getenv('SMTP_PASSWORD', '')
+
+
 MAILERS = {
     'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+        'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
+
+        'OPTIONS': {
+            'host': SMTP_HOST,
+            'port': SMTP_PORT,
+            'username': SMTP_USER,
+            'password': SMTP_PASSWORD,
+            'use_tls': SMTP_USE_TLS,
+            'use_ssl': False,
+            'timeout': 10,
+        },
     },
 }
+
+
+DEFAULT_FROM_EMAIL = os.getenv(
+    'DEFAULT_FROM_EMAIL',
+    'AskAnswer <noreply@askanswer.local>'
+)
+
+
+SITE_URL = os.getenv(
+    'SITE_URL',
+    'http://localhost:8000'
+)
 
 MEDIA_URL = 'media/'
 MEDIA_ROOT = BASE_DIR / 'media'
@@ -152,3 +189,87 @@ MEDIA_ROOT = BASE_DIR / 'media'
 LOGIN_URL = '/login/'
 LOGIN_REDIRECT_URL = '/'
 LOGOUT_REDIRECT_URL = '/'
+
+
+REDIS_HOST = os.getenv('REDIS_HOST', 'localhost')
+REDIS_PORT = os.getenv('REDIS_PORT', '6379')
+
+REDIS_CACHE_DB = os.getenv('REDIS_CACHE_DB', '0')
+REDIS_BROKER_DB = os.getenv('REDIS_BROKER_DB', '1')
+REDIS_BEAT_DB = os.getenv('REDIS_BEAT_DB', '2')
+REDIS_RESULT_DB = os.getenv('REDIS_RESULT_DB', '3')
+
+
+
+CACHES = {
+    'default': {
+        'BACKEND': 'django_redis.cache.RedisCache',
+        'LOCATION': (
+            f'redis://{REDIS_HOST}:{REDIS_PORT}/{REDIS_CACHE_DB}'
+        ),
+        'OPTIONS': {
+            'CLIENT_CLASS': 'django_redis.client.DefaultClient',
+        },
+        'TIMEOUT': 60 * 10,
+        'KEY_PREFIX': 'askanswer',
+    },
+}
+
+
+
+CELERY_BROKER_URL = (
+    f'redis://{REDIS_HOST}:{REDIS_PORT}/{REDIS_BROKER_DB}'
+)
+
+CELERY_RESULT_BACKEND = (
+    f'redis://{REDIS_HOST}:{REDIS_PORT}/{REDIS_RESULT_DB}'
+)
+
+CELERY_ACCEPT_CONTENT = ['json']
+CELERY_TASK_SERIALIZER = 'json'
+CELERY_RESULT_SERIALIZER = 'json'
+
+CELERY_TIMEZONE = TIME_ZONE
+CELERY_ENABLE_UTC = True
+
+CELERY_BEAT_SCHEDULER = 'redbeat.RedBeatScheduler'
+
+CELERY_REDBEAT_REDIS_URL = (
+    f'redis://{REDIS_HOST}:{REDIS_PORT}/{REDIS_BEAT_DB}'
+)
+
+
+CELERY_BEAT_SCHEDULE = {
+
+    'update-popular-tags-cache': {
+        'task': 'questions.tasks.update_popular_tags_cache',
+        'schedule': crontab(minute=0),
+    },
+
+    'update-best-members-cache': {
+        'task': 'core.tasks.update_best_members_cache',
+        'schedule': crontab(minute=5),
+    },
+
+}
+
+
+CENTRIFUGO_TOKEN_HMAC_SECRET_KEY = os.getenv(
+    'CENTRIFUGO_CLIENT_TOKEN_HMAC_SECRET_KEY',
+    ''
+)
+
+CENTRIFUGO_API_KEY = os.getenv(
+    'CENTRIFUGO_HTTP_API_KEY',
+    ''
+)
+
+CENTRIFUGO_API_URL = os.getenv(
+    'CENTRIFUGO_API_URL',
+    'http://centrifugo:8000/api'
+)
+
+CENTRIFUGO_WS_URL = os.getenv(
+    'CENTRIFUGO_WS_URL',
+    'ws://localhost:8001/connection/websocket'
+)

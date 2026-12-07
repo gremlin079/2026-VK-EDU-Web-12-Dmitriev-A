@@ -1,55 +1,133 @@
+
 services:
+
   db:
     image: postgres:16-alpine
     container_name: askanswer_db
     restart: unless-stopped
-
     env_file:
       - .env.docker
-
     environment:
       POSTGRES_DB: ${DB_NAME:-askanswer}
       POSTGRES_USER: ${DB_USER:-postgres}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
-
     ports:
       - "5432:5432"
-
     volumes:
       - postgres_data:/var/lib/postgresql/data
-
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-askanswer}"]
       interval: 5s
       timeout: 5s
       retries: 10
 
+  redis:
+    image: redis:7-alpine
+    container_name: askanswer_redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   web:
     build: .
     container_name: askanswer_web
     restart: unless-stopped
-
     command: >
       sh -c "python manage.py migrate &&
              python manage.py runserver 0.0.0.0:8000"
-
     env_file:
       - .env.docker
-
     environment:
       ENV_FILE: .env.docker
-
     ports:
       - "8000:8000"
-
     volumes:
       - .:/app
       - media_data:/app/media
-
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
+      maildev:
+        condition: service_healthy
+
+  celery_worker:
+    build: .
+    container_name: askanswer_celery_worker
+    restart: unless-stopped
+    command: celery -A application worker --loglevel=INFO
+    env_file:
+      - .env.docker
+    environment:
+      ENV_FILE: .env.docker
+    volumes:
+      - .:/app
+      - media_data:/app/media
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      centrifugo:
+        condition: service_started
+      maildev:
+        condition: service_healthy
+
+  celery_beat:
+    build: .
+    container_name: askanswer_celery_beat
+    restart: unless-stopped
+    command: celery -A application beat --loglevel=INFO --scheduler redbeat.RedBeatScheduler
+    env_file:
+      - .env.docker
+    environment:
+      ENV_FILE: .env.docker
+    volumes:
+      - .:/app
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+
+  centrifugo:
+    image: centrifugo/centrifugo:v6
+    container_name: askanswer_centrifugo
+    restart: unless-stopped
+    command: centrifugo -c /centrifugo/config.json
+    env_file:
+      - .env.docker
+    volumes:
+      - ./centrifugo:/centrifugo
+    ports:
+      - "127.0.0.1:8001:8000"
+
+
+  maildev:
+    image: maildev/maildev:latest
+    container_name: askanswer_maildev
+    restart: unless-stopped
+
+    environment:
+      TZ: Europe/Moscow
+      MAILDEV_MAX_EMAILS: "200"
+
+    ports:
+      - "127.0.0.1:1080:1080"
+      - "127.0.0.1:1025:1025"
+
 
 volumes:
   postgres_data:
+  redis_data:
   media_data:

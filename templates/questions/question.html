@@ -78,27 +78,46 @@
 </article>
 
 
-<section class="answers-section">
+<section
+    class="answers-section"
+    id="question-realtime"
+    data-channel="question:{{ question_item.pk }}"
+    data-page-number="{{ answers_page_obj.number }}"
+    data-ws-url="{{ centrifugo_ws_url }}"
+    data-token-url="{% url 'centrifugo_connection_token' %}"
+>
 
-    <h2>Ответы ({{ question_item.answers_count }})</h2>
+    <h2>
+        Ответы (<span id="answers-count">{{ question_item.answers_count }}</span>)
+    </h2>
 
-    {% for answer in answers %}
+    <div id="answers-list">
 
-        <article class="answer-card" id="answer-{{ answer.pk }}">
+        {% for answer in answers %}
 
-            <div class="answer-author">
-                {{ answer.author.username }}
-            </div>
+            <article
+                class="answer-card"
+                id="answer-{{ answer.pk }}"
+                data-answer-id="{{ answer.pk }}"
+            >
 
-            <p>{{ answer.text }}</p>
+                <div class="answer-author">
+                    {{ answer.author.username }}
+                </div>
 
-        </article>
+                <p>{{ answer.text }}</p>
 
-    {% empty %}
+            </article>
 
-        <p>Пока нет ни одного ответа на этот вопрос.</p>
+        {% empty %}
 
-    {% endfor %}
+            <p id="empty-answers-message">
+                Пока нет ни одного ответа на этот вопрос.
+            </p>
+
+        {% endfor %}
+
+    </div>
 
     {% include 'questions/_pagination.html' with page_obj=answers_page_obj %}
 
@@ -146,6 +165,7 @@
     {% else %}
 
         <div class="form-group">
+
             <textarea
                 rows="6"
                 disabled
@@ -166,10 +186,166 @@
                     войдите в аккаунт
                 </a>.
             </p>
+
         </div>
 
     {% endif %}
 
 </section>
+
+
+<script src="https://unpkg.com/centrifuge@5.4.0/dist/centrifuge.js"></script>
+
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+    const realtimeElement = document.getElementById(
+        'question-realtime'
+    );
+
+    if (!realtimeElement || typeof Centrifuge === 'undefined') {
+        console.error('Centrifugo SDK не загружен');
+        return;
+    }
+
+    const channel = realtimeElement.dataset.channel;
+    const wsUrl = realtimeElement.dataset.wsUrl;
+    const tokenUrl = realtimeElement.dataset.tokenUrl;
+
+    const currentPage = Number(
+        realtimeElement.dataset.pageNumber
+    ) || 1;
+
+    const answersList = document.getElementById('answers-list');
+    const answersCount = document.getElementById('answers-count');
+    const emptyMessage = document.getElementById(
+        'empty-answers-message'
+    );
+
+    const handledAnswers = new Set(
+        Array.from(
+            document.querySelectorAll('.answer-card')
+        ).map(answer => {
+            return answer.dataset.answerId;
+        })
+    );
+
+    const centrifuge = new Centrifuge(wsUrl, {
+
+        getToken: async function () {
+
+            const response = await fetch(tokenUrl, {
+                credentials: 'same-origin'
+            });
+
+            if (!response.ok) {
+                throw new Error(
+                    'Не удалось получить connection token'
+                );
+            }
+
+            return await response.text();
+        }
+
+    });
+
+    centrifuge.on('connecting', function (ctx) {
+        console.log('Centrifugo connecting:', ctx);
+    });
+
+    centrifuge.on('connected', function (ctx) {
+        console.log('Centrifugo connected:', ctx);
+    });
+
+    centrifuge.on('disconnected', function (ctx) {
+        console.log('Centrifugo disconnected:', ctx);
+    });
+
+    const subscription = centrifuge.newSubscription(channel);
+
+    subscription.on('publication', function (ctx) {
+
+        const data = ctx.data;
+
+        if (!data || data.type !== 'new_answer') {
+            return;
+        }
+
+        const answer = data.answer;
+
+        if (!answer || answer.id === undefined || answer.id === null) {
+            return;
+        }
+
+        const answerId = String(answer.id);
+
+        if (handledAnswers.has(answerId)) {
+            return;
+        }
+
+        handledAnswers.add(answerId);
+
+        if (answersCount) {
+            const count = Number(answersCount.textContent) || 0;
+            answersCount.textContent = count + 1;
+        }
+
+        if (currentPage !== 1) {
+
+            window.alert(
+                'Появился новый ответ на этот вопрос. ' +
+                'Перейдите на первую страницу, чтобы увидеть его.'
+            );
+
+            return;
+        }
+
+        if (!answersList) {
+            return;
+        }
+
+        if (emptyMessage) {
+            emptyMessage.remove();
+        }
+
+        const answerCard = document.createElement('article');
+
+        answerCard.className = 'answer-card';
+        answerCard.id = `answer-${answer.id}`;
+        answerCard.dataset.answerId = answerId;
+
+        const authorElement = document.createElement('div');
+
+        authorElement.className = 'answer-author';
+        authorElement.textContent = answer.author;
+
+        const textElement = document.createElement('p');
+
+        textElement.textContent = answer.text;
+
+        answerCard.appendChild(authorElement);
+        answerCard.appendChild(textElement);
+
+        answersList.appendChild(answerCard);
+
+        console.log('Добавлен новый ответ:', answer.id);
+
+    });
+
+    subscription.on('subscribed', function (ctx) {
+        console.log('Подписка на канал оформлена:', ctx);
+    });
+
+    subscription.on('error', function (ctx) {
+        console.error('Ошибка подписки:', ctx);
+    });
+
+    subscription.subscribe();
+
+    centrifuge.connect();
+
+});
+</script>
 
 {% endblock %}

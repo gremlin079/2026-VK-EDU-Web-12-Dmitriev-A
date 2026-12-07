@@ -14,9 +14,38 @@
         <div class="header-inner">
             <a href="{% url 'index' %}" class="logo">AskAnswer</a>
 
-            <form class="header-search" action="{% url 'index' %}" method="get">
-                <input type="search" name="q" placeholder="Поиск вопросов..." aria-label="Поиск вопросов">
-            </form>
+            <form
+    class="header-search"
+    action="{% url 'index' %}"
+    method="get"
+    id="header-search-form"
+    autocomplete="off"
+>
+
+    <div class="header-search-container">
+
+        <input
+            type="search"
+            name="q"
+            id="question-search-input"
+            placeholder="Поиск вопросов..."
+            aria-label="Поиск вопросов"
+            aria-autocomplete="list"
+            aria-controls="search-suggestions"
+            aria-expanded="false"
+        >
+
+        <div
+            class="search-suggestions"
+            id="search-suggestions"
+            role="listbox"
+            aria-label="Поисковые подсказки"
+            hidden
+        ></div>
+
+    </div>
+
+</form>
 
             {% if request.user.is_authenticated %}
 
@@ -157,5 +186,6 @@
             <p>© 2026 AskAnswer — вопросы и ответы</p>
         </div>
     </footer>
+<script src="{% static 'js/search.js' %}" defer></script>
 </body>
 </html>

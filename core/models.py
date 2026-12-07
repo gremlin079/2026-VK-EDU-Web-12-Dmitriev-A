@@ -1,5 +1,7 @@
 from django.db import models
 from django.conf import settings
+from datetime import timedelta
+from django.utils import timezone
 from django.db.models import (
     Count,
     OuterRef,
@@ -12,21 +14,32 @@ from django.db.models.functions import Coalesce
 
 class ProfileManager(models.Manager):
 
-    def best_members(self, limit=5):
+    def best_members(self, limit=10, since=None):
+        if since is None:
+            since = timezone.now() - timedelta(days=7)
+
         from questions.models import QuestionLike, AnswerLike
 
+        # Лайки вопросов, созданных за последнюю неделю
         question_likes = (
             QuestionLike.objects
-            .filter(question__author_id=OuterRef('user_id'))
+            .filter(
+                question__author_id=OuterRef('user_id'),
+                question__created_at__gte=since
+            )
             .order_by()
             .values('question__author_id')
             .annotate(total=Count('id'))
             .values('total')[:1]
         )
 
+        # Лайки ответов, созданных за последнюю неделю
         answer_likes = (
             AnswerLike.objects
-            .filter(answer__author_id=OuterRef('user_id'))
+            .filter(
+                answer__author_id=OuterRef('user_id'),
+                answer__created_at__gte=since
+            )
             .order_by()
             .values('answer__author_id')
             .annotate(total=Count('id'))
@@ -60,7 +73,10 @@ class ProfileManager(models.Manager):
                 )
             )
             .filter(total_likes__gt=0)
-            .order_by('-total_likes', 'user__username')[:limit]
+            .order_by(
+                '-total_likes',
+                'user__username'
+            )[:limit]
         )
 
 
